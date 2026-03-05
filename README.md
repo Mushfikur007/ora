@@ -18,7 +18,93 @@ make dev          # or:  bash dev.sh
 3. Activate the Python venv and install Python deps
 4. Resolve npm deps
 5. Start all 13 infrastructure + application services
-6. Print the service URL table
+6. Apply DB schemas + seed data automatically
+7. Print the service URL table
+
+---
+
+## How to run (step by step)
+
+### Option A – Full Docker stack (recommended)
+
+```bash
+# 1. Clone and enter the repo
+git clone <repo-url> && cd ora
+
+# 2. Start everything (infra + apps)
+docker compose up -d --build
+
+# 3. Wait for DB init + seed (~30s), then open:
+#    Frontend:  http://localhost:3000
+#    API:       http://localhost:8080/healthz
+#    Login:     admin@demo-corp.com / demo1234
+```
+
+### Option B – Local dev (frontend + API outside Docker)
+
+```bash
+# 1. Start only infrastructure
+docker compose up -d cockroachdb redis clickhouse nats kafka opensearch prometheus grafana
+
+# 2. Wait for CockroachDB health, then init DB
+docker compose up db-init
+
+# 3. Start Go API gateway (terminal 1)
+cd backend/api
+export COCKROACH_URL="postgresql://root@localhost:26257/ora?sslmode=disable"
+export REDIS_URL="redis://localhost:6379"
+go run cmd/server/main.go
+# → API on http://localhost:8080
+
+# 4. Start Next.js frontend (terminal 2)
+cd frontend
+npm install
+npm run dev
+# → Frontend on http://localhost:3000
+
+# 5. (Optional) Start AI service (terminal 3)
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn ai.services.main:app --host 0.0.0.0 --port 8001 --reload
+# → AI API on http://localhost:8001/docs
+```
+
+### Option C – Bare-metal (no Docker at all)
+
+```bash
+# Prerequisites: CockroachDB, Redis, Go 1.22+, Node 20+, Rust 1.70+, Python 3.11+
+
+# 1. Start CockroachDB
+cockroach start-single-node --insecure --background
+cockroach sql --insecure -e "CREATE DATABASE IF NOT EXISTS ora;"
+for f in db/schema/*.sql; do cockroach sql --insecure --database=ora -f "$f"; done
+for f in db/seeds/*.sql; do cockroach sql --insecure --database=ora -f "$f"; done
+
+# 2. Start Redis
+redis-server --daemonize yes
+
+# 3-5. Same as Option B steps 3-5
+```
+
+### Useful commands
+
+```bash
+# View logs
+docker compose logs -f api-gateway frontend
+
+# Stop everything
+docker compose down
+
+# Reset DB (wipe + re-seed)
+docker compose down -v
+docker compose up -d
+
+# Run all tests
+cd backend/core && cargo test            # Rust (8 tests)
+cd backend/api  && go test ./...         # Go
+source .venv/bin/activate && pytest ai/tests/ -q  # AI (9 tests)
+cd frontend     && npm run build         # Frontend build check
+```
 
 ---
 
@@ -53,8 +139,8 @@ make dev          # or:  bash dev.sh
 ┌──────────────────────▼─────────────────────────────────────┐
 │  Go API Gateway  (port 8080)                               │
 │  chi · CORS · request logging · JWT middleware              │
-│  15 REST endpoints: auth, companies, users, finance,       │
-│  hr, inventory, sales, modules                             │
+│  25+ REST endpoints: auth, dashboard, finance, hr,         │
+│  inventory, sales, extensions  (real CRUD + Redis cache)   │
 └──────┬───────────────────────────────┬─────────────────────┘
        │ domain calls                  │ HTTP
 ┌──────▼──────┐                 ┌──────▼──────┐
@@ -108,8 +194,9 @@ ora-erp/
 │   │   ├── 001_core_schema.sql
 │   │   ├── 002_finance_schema.sql
 │   │   ├── 003_hr_schema.sql
-│   │   ├── 004_inventory_schema.sql
+│   ├── 004_inventory_schema.sql
 │   │   └── 005_sales_schema.sql
+│   │   └── 006_extensibility_schema.sql
 │   ├── analytics/     # ClickHouse DDL + feature store
 │   │   └── 001_analytics_schema.sql
 │   └── seeds/
@@ -149,7 +236,7 @@ python ai/pipelines/preprocessing.py --mode incremental --since 2025-01-01
 
 ---
 
-## Database schema (Phase 1)
+## Database schema
 
 | File                         | Tables                                                                  |
 |-----------------------------|-------------------------------------------------------------------------|
@@ -158,6 +245,7 @@ python ai/pipelines/preprocessing.py --mode incremental --since 2025-01-01
 | `003_hr_schema.sql`          | departments, employees, payroll_runs, payroll_lines, leave_types, leave_requests, attendance |
 | `004_inventory_schema.sql`   | warehouses, product_categories, products, stock, stock_movements, purchase_orders, purchase_order_lines |
 | `005_sales_schema.sql`       | partners, sale_orders, sale_order_lines, crm_stages, opportunities, activities |
+| `006_extensibility_schema.sql` | user_modules, module_events, ledger (plugin/extension system) |
 
 Multi-tenancy: every table carries a `company_id` UUID enforced by API middleware.
 

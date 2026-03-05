@@ -50,13 +50,14 @@ CREATE INDEX IF NOT EXISTS idx_products_category ON products (category_id);
 -- ─── Stock (current levels) ──────────────────────────────────
 CREATE TABLE IF NOT EXISTS stock (
     id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    company_id     UUID        NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
     warehouse_id   UUID        NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
     product_id     UUID        NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     quantity_on_hand  DECIMAL(18,4) NOT NULL DEFAULT 0,
     quantity_reserved DECIMAL(18,4) NOT NULL DEFAULT 0,
     quantity_available DECIMAL(18,4) GENERATED ALWAYS AS (quantity_on_hand - quantity_reserved) STORED,
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (warehouse_id, product_id)
+    UNIQUE (company_id, warehouse_id, product_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_stock_product   ON stock (product_id);

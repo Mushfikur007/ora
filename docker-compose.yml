@@ -47,7 +47,11 @@ services:
         for f in db/schema/*.sql; do
           cockroach sql --insecure --host=cockroachdb:26257 \
             --database=ora --file="$$f"
-        done && echo "DB init complete"
+        done && \
+        for f in db/seeds/*.sql; do
+          cockroach sql --insecure --host=cockroachdb:26257 \
+            --database=ora --file="$$f"
+        done && echo "DB init + seed complete"
 
   # ─── Analytics DB ──────────────────────────────────────────
   clickhouse:
@@ -182,7 +186,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8080
+      API_URL: http://api-gateway:8080
+      NEXT_PUBLIC_API_URL: /api/v1
     depends_on:
       - api-gateway
     logging: *default-logging
