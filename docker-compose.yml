@@ -1,0 +1,223 @@
+# =============================================================
+# ORA ERP – Local Dev Stack
+# One-liner:  make dev   OR   bash dev.sh
+# =============================================================
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  # ─── Transactional DB ──────────────────────────────────────
+  cockroachdb:
+    image: cockroachdb/cockroach:v24.2.2
+    command: start-single-node --insecure --http-addr=0.0.0.0:8081
+    ports:
+      - "26257:26257"   # postgres wire
+      - "8081:8081"     # admin UI
+    volumes:
+      - cockroach-data:/cockroach/cockroach-data
+      - ./:/workspace
+    working_dir: /workspace
+    healthcheck:
+      test: ["CMD", "cockroach", "sql", "--insecure", "--execute", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  # ─── Init DB (runs once, applies all SQL schemas) ──────────
+  db-init:
+    image: cockroachdb/cockroach:v24.2.2
+    depends_on:
+      cockroachdb:
+        condition: service_healthy
+    restart: "no"
+    volumes:
+      - ./:/workspace
+    working_dir: /workspace
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        cockroach sql --insecure --host=cockroachdb:26257 \
+          --execute "CREATE DATABASE IF NOT EXISTS ora;" && \
+        for f in db/schema/*.sql; do
+          cockroach sql --insecure --host=cockroachdb:26257 \
+            --database=ora --file="$$f"
+        done && echo "DB init complete"
+
+  # ─── Analytics DB ──────────────────────────────────────────
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    ports:
+      - "8123:8123"   # HTTP
+      - "9000:9000"   # native
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./db/analytics:/docker-entrypoint-initdb.d
+    environment:
+      CLICKHOUSE_DB:       ora_analytics
+      CLICKHOUSE_USER:     default
+      CLICKHOUSE_PASSWORD: ""
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  # ─── Cache ─────────────────────────────────────────────────
+  redis:
+    image: redis:7.4
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+    logging: *default-logging
+
+  # ─── Message broker – NATS (lightweight, used by Rust core) ─
+  nats:
+    image: nats:2.10
+    command: ["-js", "--http_port", "8222"]
+    ports:
+      - "4222:4222"   # client
+      - "8222:8222"   # monitoring
+    logging: *default-logging
+
+  # ─── Message broker – Kafka-compatible (Redpanda) ──────────
+  kafka:
+    image: redpandadata/redpanda:v24.2.12
+    command:
+      - redpanda start
+      - --overprovisioned
+      - --smp 1
+      - --memory 512M
+      - --reserve-memory 0M
+      - --check=false
+      - --node-id 0
+      - --kafka-addr PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr PLAINTEXT://kafka:9092
+      - --pandaproxy-addr 0.0.0.0:8082
+      - --advertise-pandaproxy-addr kafka:8082
+    ports:
+      - "9092:9092"   # Kafka
+      - "8082:8082"   # REST proxy
+      - "9644:9644"   # Admin API
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    logging: *default-logging
+
+  # ─── Search ────────────────────────────────────────────────
+  opensearch:
+    image: opensearchproject/opensearch:2.16.0
+    environment:
+      discovery.type: single-node
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: OraErp@Dev1
+      plugins.security.disabled: "true"
+    ports:
+      - "9200:9200"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    logging: *default-logging
+
+  # ─── AI Service ────────────────────────────────────────────
+  ai-service:
+    build:
+      context: .
+      dockerfile: ai/Dockerfile
+    command: uvicorn ai.services.main:app --host 0.0.0.0 --port 8001 --reload
+    ports:
+      - "8001:8001"
+    environment:
+      COCKROACH_URL:    postgresql://root@cockroachdb:26257/ora?sslmode=disable
+      CLICKHOUSE_HOST:  clickhouse
+      REDIS_URL:        redis://redis:6379
+      NATS_URL:         nats://nats:4222
+    volumes:
+      - ./:/app
+    working_dir: /app
+    depends_on:
+      - cockroachdb
+      - clickhouse
+      - redis
+    logging: *default-logging
+
+  # ─── Go API Gateway ────────────────────────────────────────
+  api-gateway:
+    build:
+      context: backend/api
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      API_PORT:         "8080"
+      COCKROACH_URL:    postgresql://root@cockroachdb:26257/ora?sslmode=disable
+      REDIS_URL:        redis://redis:6379
+      AI_SERVICE_URL:   http://ai-service:8001
+      NATS_URL:         nats://nats:4222
+    depends_on:
+      cockroachdb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+
+  # ─── Next.js Frontend ──────────────────────────────────────
+  frontend:
+    build:
+      context: frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+    depends_on:
+      - api-gateway
+    logging: *default-logging
+
+  # ─── Monitoring ────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    logging: *default-logging
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+    logging: *default-logging
+
+volumes:
+  cockroach-data:
+  clickhouse-data:
+  redis-data:
+  redpanda-data:
+  opensearch-data:
+  grafana-data:
+
