@@ -1,0 +1,7 @@
+name: expense
+version: 1.0.0
+category: Expenses
+summary: Employee expense reports and expense lines
+depends:
+  - hr
+author: ORA

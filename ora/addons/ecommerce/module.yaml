@@ -1,0 +1,8 @@
+name: ecommerce
+version: 1.0.0
+category: eCommerce
+summary: Website sale with carts, wishlists, payments, and pricelists
+depends:
+  - website
+  - stock
+author: ORA

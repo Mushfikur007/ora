@@ -1,0 +1,7 @@
+name: pos
+version: 1.0.0
+category: Point of Sale
+summary: Point of sale sessions, orders, payments, and configurations
+depends:
+  - stock
+author: ORA

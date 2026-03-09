@@ -1,0 +1,6 @@
+name: helpdesk
+version: 1.0.0
+category: Helpdesk
+summary: Tickets, Teams, Stages, SLA Policies
+depends: []
+author: ORA

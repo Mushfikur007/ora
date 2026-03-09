@@ -1,0 +1,6 @@
+name: website
+version: 1.0.0
+category: Website
+summary: Website builder with pages, menus, visitors, and redirects
+depends: []
+author: ORA

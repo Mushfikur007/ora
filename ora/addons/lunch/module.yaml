@@ -1,0 +1,7 @@
+name: lunch
+version: 1.0.0
+category: Lunch
+summary: Lunch orders, products, suppliers, alerts and locations
+depends:
+  - hr
+author: ORA

@@ -1,0 +1,6 @@
+name: calendar
+version: 1.0.0
+category: Calendar
+summary: Calendar events, attendees, alarms, and recurrence rules
+depends: []
+author: ORA

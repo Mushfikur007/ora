@@ -1,0 +1,7 @@
+name: recruitment
+version: 1.0.0
+category: Recruitment
+summary: Job applicants, recruitment stages, sources, and degrees
+depends:
+  - hr
+author: ORA

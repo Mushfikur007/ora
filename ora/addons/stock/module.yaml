@@ -1,0 +1,6 @@
+name: stock
+version: 1.0.0
+category: Inventory
+summary: Inventory, Warehouses, Products, Stock Moves, Pickings, Lots, Quants
+depends: []
+author: ORA

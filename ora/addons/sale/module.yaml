@@ -1,0 +1,8 @@
+name: sale
+version: 1.0.0
+category: Sales
+summary: Sales orders, order lines, and quotation templates
+depends:
+  - contacts
+  - stock
+author: ORA

@@ -1,0 +1,7 @@
+name: fleet
+version: 1.0.0
+category: Fleet
+summary: Vehicles, Vehicle Models, Service Logs, Contracts, Odometer
+depends:
+  - hr
+author: ORA

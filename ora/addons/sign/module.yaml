@@ -1,0 +1,7 @@
+name: sign
+version: 1.0.0
+category: Sign
+summary: Electronic signatures, templates, requests, items and logs
+depends:
+  - documents
+author: ORA

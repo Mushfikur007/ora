@@ -1,0 +1,7 @@
+name: quality
+version: 1.0.0
+category: Quality
+summary: Quality Points, Checks, Alerts, Control
+depends:
+  - stock
+author: ORA

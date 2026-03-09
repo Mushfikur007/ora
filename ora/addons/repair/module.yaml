@@ -1,0 +1,7 @@
+name: repair
+version: 1.0.0
+category: Repair
+summary: Repair Orders, Lines, Fees, Tags
+depends:
+  - stock
+author: ORA

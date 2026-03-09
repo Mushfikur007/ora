@@ -1,0 +1,11 @@
+name: account
+version: "1.0.0"
+category: Accounting
+summary: Accounting, Invoicing, Payments, Taxes, Bank Statements
+description: >
+  Core accounting module for ORA ERP. Manages journals, chart of accounts,
+  invoices (moves), payments, taxes, fiscal positions, bank statements,
+  reconciliation models, and payment terms.
+depends:
+  - contacts
+author: ORA

@@ -1,0 +1,7 @@
+name: leave
+version: 1.0.0
+category: Time Off
+summary: Leave requests, allocations, and accrual plans
+depends:
+  - hr
+author: ORA

@@ -1,0 +1,7 @@
+name: planning
+version: 1.0.0
+category: Planning
+summary: Planning slots, roles, recurrency and resource allocation
+depends:
+  - hr
+author: ORA

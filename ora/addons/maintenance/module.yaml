@@ -1,0 +1,6 @@
+name: maintenance
+version: 1.0.0
+category: Maintenance
+summary: Equipment, Maintenance Requests, Stages, Categories
+depends: []
+author: ORA

@@ -1,0 +1,6 @@
+name: approvals
+version: 1.0.0
+category: Approvals
+summary: Approval Requests, Categories, Approvers, Product Lines
+depends: []
+author: ORA

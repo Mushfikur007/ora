@@ -1,0 +1,7 @@
+name: event
+version: 1.0.0
+category: Events
+summary: Events, registrations, tickets, stages, and tracks
+depends:
+  - contacts
+author: ORA

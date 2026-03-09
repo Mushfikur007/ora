@@ -1,0 +1,8 @@
+name: purchase
+version: 1.0.0
+category: Purchase
+summary: Purchase orders, order lines, and vendor management
+depends:
+  - contacts
+  - stock
+author: ORA

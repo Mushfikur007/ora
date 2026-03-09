@@ -1,0 +1,6 @@
+name: documents
+version: 1.0.0
+category: Documents
+summary: Document management, folders, shares, workflow rules and tags
+depends: []
+author: ORA

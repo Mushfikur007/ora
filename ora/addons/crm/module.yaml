@@ -1,0 +1,7 @@
+name: crm
+version: 1.0.0
+category: CRM
+summary: Leads, opportunities, pipeline, teams, and activities
+depends:
+  - contacts
+author: ORA

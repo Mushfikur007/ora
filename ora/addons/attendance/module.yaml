@@ -1,0 +1,7 @@
+name: attendance
+version: 1.0.0
+category: Attendance
+summary: Employee check in/out and overtime tracking
+depends:
+  - hr
+author: ORA

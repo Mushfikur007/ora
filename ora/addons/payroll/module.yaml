@@ -1,0 +1,7 @@
+name: payroll
+version: 1.0.0
+category: Payroll
+summary: Payslips, salary rules, structures, batches, and contributions
+depends:
+  - hr
+author: ORA
