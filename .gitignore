@@ -156,3 +156,7 @@ vite.config.ts.timestamp-*
 
 # CockroachDB data
 cockroach-data/
+redis-data/
+node_modules/
+.env
+*.log
